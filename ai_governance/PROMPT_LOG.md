@@ -43,13 +43,14 @@ Tools used: Claude (Anthropic) through Claude Code and claude.ai; IBM Bob was us
   > Baseline: L2 logistic regression; tune C and class_weight by grid search on the time CV; references: majority prior and destination-port rule.
 - **Outcome kept:** `src/cryptoaudit/`, experiments 01–03, the leakage tests in `tests/test_protocol.py`. All of it was reviewed line by line by the module owners (CONTRIBUTIONS.md).
 
-## Entry 3 — (Y. Kharroubi, to write)
+## Entry 3 — First EDA of the design file (week 1)
 
-- **Decision at stake:**
-- **Prompt v1 (bare):**
-- **What went wrong:**
-- **Prompt v2 (constrained: schema, leakage boundaries, assumptions, fallback):**
-- **Outcome kept:**
+- **Author:** Y. Kharroubi
+- **Decision at stake:** data schema and class balance, which drive the metric choice.
+- **Prompt v1 (bare, paraphrased, in French):** "Give me the code to load the dataset and get the numbers for the specification."
+- **What went wrong:** the generated code assumed a column named `LABEL` and crashed (`KeyError: 'LABEL'`): the CSV columns carry a type prefix from the capture tool (`string LABEL`, `uint64 BYTES`...). The same draft also assumed a small Miner minority (AI_AUDIT, flaw 10).
+- **Prompt v2 (constrained, paraphrased):** I sent back the real column list printed by `train.columns.tolist()` and asked for the class counts and proportions, missing values and exact duplicates computed on the design file only, without opening the March file.
+- **Outcome kept:** column names stripped of their type prefix; 2,024,903 rows, 16 columns, no missing values, 3,429 exact duplicates, 34.3% Miner. These figures went into the specification and were later superseded by the content-based deduplication of `data.py`.
 
 ## Entry 4 — (T. Archas, to write)
 

@@ -13,7 +13,7 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
 | 7 | Deduplication that used the labels of future folds | A. Ben Yezza | 2 |
 | 8 | "A one-day gap keeps a connection on one side of the split": false (temporal leakage through sessions) | A. Ben Yezza (independent review) | 2 |
 | 9 | Recall at 0.1% FPR presented as an operating recall (threshold read on the scored data) | A. Ben Yezza (independent review) | 2 |
-| 10 | (Y. Kharroubi, to write) | Y. Kharroubi | |
+| 10 | Class imbalance assumed instead of measured (unverified data assumption) | Y. Kharroubi | 1 |
 | 11 | (T. Archas, to write) | T. Archas | |
 
 ---
@@ -119,11 +119,13 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
   - The metric is now documented as an upper bound ("oracle ROC point").
   - The frozen-threshold version (threshold set on the last tuning fold, then applied to February and March) is the first item of the week 3 plan (backlog B3).
 
-## 10. (Y. Kharroubi)
+## 10. Class imbalance assumed instead of measured
 
-- **AI output:**
-- **Root cause:**
-- **Fix (verified, before / after):**
+- **AI output:** the week 1 specification drafted with Claude stated that "Miner flows are expected to be a small minority", justified PR-AUC by the rarity of positives, and planned "undersample the majority class if positives are extremely rare" as a fallback.
+- **Root cause:** the text was written before the data was opened; the tool generalised from typical intrusion-detection datasets instead of measuring.
+- **How it was caught:** running the first EDA on the design file (`value_counts` on LABEL): 695,496 Miner flows out of 2,024,903, i.e. 34.3%.
+- **Fix (verified):** the specification now reports the measured share, justifies PR-AUC by its focus on the Miner class rather than by rarity, adds recall at a fixed FPR because it does not depend on the class ratio, notes that 34% is far above real-network prevalence, and the undersampling fallback was removed.
+- **Before / after:** "Miner flows expected to be a small minority" → "34.3% Miner flows, moderately imbalanced; precision on this data overestimates precision on a real network".
 
 ## 11. (T. Archas)
 
