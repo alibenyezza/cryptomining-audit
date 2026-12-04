@@ -1,0 +1,17 @@
+.venv/
+data/raw/
+data/processed/
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+.skore/
+report/*.aux
+report/*.log
+report/*.out
+CLAUDE.md
+.claude/
+reports/
+report/*.xdv
+.pytest_cache/
+CLAUDE.local.md
+AGENTS.md

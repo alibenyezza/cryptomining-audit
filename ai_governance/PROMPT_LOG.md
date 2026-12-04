@@ -1,0 +1,69 @@
+# PROMPT_LOG
+
+High-stakes interactions with generative AI tools (4–6 entries, at least one per member). Each entry shows the first, vague prompt, what went wrong with its output, the constrained prompt that replaced it, and what we kept after checking.
+
+Tools used: Claude (Anthropic) through Claude Code and claude.ai; IBM Bob was used only during the hackathon, not in this project.
+
+---
+
+## Entry 1 — Evaluation protocol for the dataset choice (week 1)
+
+- **Author:** A. Ben Yezza
+- **Decision at stake:** data leakage prevention, choice of the evaluation split.
+- **Prompt v1 (bare, paraphrased from the session, in French):** "Check whether CESNET-MINER22 is a good dataset for us and show what a model scores on it."
+- **What went wrong:**
+  - The tool trained on the design file and scored on the March evaluation file, the very file the dataset authors keep as the test set.
+  - Its "preliminary" F1 scores (for example 0.999 for a gradient-boosted model) were then written into our draft specification.
+  - Looking at the test month during week 1 is test-set reuse (see AI_AUDIT, flaw 1).
+- **Prompt v2 (constrained):**
+  > Dataset: CESNET-MINER22, design file only (`decrypto_dataset_design.csv`, 2,024,903 TCP flows, 14 Dec 2021 – 10 Feb 2022). Do not open the evaluation file (March 2022): it is the final test set.
+  > Schema: 16 columns; target LABEL, Miner = 1 / Other = 0; PPI_* are arrays of the first 30 packets; TIME_FIRST/TIME_LAST are timestamps and must not be features.
+  > Leakage boundaries: remove duplicate flows (same content once timestamps and source port are ignored) before any split; train on Dec–Jan and validate on February; fit every statistic (scaler, port shares) on the training part only.
+  > Assumptions to check: class balance per month; how many February flows have a twin in Dec–Jan.
+  > Report F1, PR-AUC and recall at 0.1% false positives, and list what could make these numbers optimistic.
+- **Outcome kept:**
+  - Scores recomputed on Dec–Jan → February after deduplication (`week1/design_dedup.py`). Port lookup alone: F1 0.995.
+  - The specification now says that March is used once, in week 4.
+
+## Entry 2 — Step 2 pipeline: preprocessing, baseline and AutoML v0.1 (week 2)
+
+- **Author:** A. Ben Yezza
+- **Decision at stake:** feature engineering and leakage prevention, cross-validation design, metric choice, hyperparameter tuning.
+- **Prompt v1 (bare, paraphrased):** "Here is our specification and the step 2 instructions; build the step 2 for our project."
+- **What went wrong:**
+  - A first plan written by an AI assistant proposed `StratifiedKFold(shuffle=True)` and `train_test_split(stratify=y)`.
+  - The same plan suggested describing the class balance of "each file", the March test file included.
+  - A first draft of the deduplication dropped every duplicate group whose copies had conflicting labels, which uses labels from future validation folds.
+  - See AI_AUDIT, flaws 6 to 9.
+- **Prompt v2 (constrained):**
+  > Data schema: as in entry 1; label y = 1 for Miner; DST_PORT and SRC_PORT are shortcut columns and stay out of the behaviour view.
+  > Leakage boundaries: March is never read in step 2. Deduplicate on content (without using the label), keep the earliest copy. Tuning set = Dec–Jan, validation = February (one day gap), CV = TimeSeriesSplit on rows sorted by start time with a one-day gap, no shuffling, no stratification. Row-wise features may be computed before the split; imputation, scaling, feature selection and port statistics must sit inside the scikit-learn Pipeline.
+  > Assumptions: imbalance (34% Miner) → PR-AUC as the main metric, plus recall at 0.1% FPR, F1 and MCC; flows of the same host are not independent → per-flow bootstrap intervals are optimistic, say so; correlated features → L2 regularisation, and selection inside the search.
+  > Fallbacks: if a model does not finish on the full table, tune on a time-ordered random sample and state its size; if the behaviour view collapses without ports, report it as a finding.
+  > Baseline: L2 logistic regression; tune C and class_weight by grid search on the time CV; references: majority prior and destination-port rule.
+- **Outcome kept:** `src/cryptoaudit/`, experiments 01–03, the leakage tests in `tests/test_protocol.py`. All of it was reviewed line by line by the module owners (CONTRIBUTIONS.md).
+
+## Entry 3 — (Y. Kharroubi, to write)
+
+- **Decision at stake:**
+- **Prompt v1 (bare):**
+- **What went wrong:**
+- **Prompt v2 (constrained: schema, leakage boundaries, assumptions, fallback):**
+- **Outcome kept:**
+
+## Entry 4 — (T. Archas, to write)
+
+- **Decision at stake:**
+- **Prompt v1 (bare):**
+- **What went wrong:**
+- **Prompt v2 (constrained: schema, leakage boundaries, assumptions, fallback):**
+- **Outcome kept:**
+
+---
+
+## Other AI usage (one line each)
+
+- Dataset search and comparison of candidate datasets (week 1): drafted with Claude, choices made by the team.
+- LaTeX layout of the specification and of the step 2 report: drafted with Claude, content written and checked by the team.
+- `src/cryptoaudit/*.py`, `experiments/01–04`, `tests/`, `audit/`: first versions drafted with Claude, then reviewed, run and corrected by the module owner.
+- Translation and proofreading of English text.

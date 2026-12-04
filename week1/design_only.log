@@ -1,0 +1,15 @@
+train Dec-Jan rows 1718561 miner 0.3380 | valid Feb rows 306342 miner 0.3743
+monthly miner share: {'2021-12': 0.3638, '2022-01': 0.3261, '2022-02': 0.3743}
+
+rows repeating another row (content without timestamps and source port): 0.4369
+Feb rows with a content twin in Dec-Jan (h_content): 0.3043
+Feb rows with a content twin in Dec-Jan (h_content_sp, source port included): 0.0748
+SRC_PORT < 1024: Other 0.1532  Miner 0.0000
+median duration (s): Miner 299.8  Other 3.39
+
+HGB, all features                          F1 0.999  PR-AUC 1.000  ROC-AUC 1.000
+HGB, no ports                              F1 0.997  PR-AUC 1.000  ROC-AUC 1.000
+HGB, 4 counters only                       F1 0.975  PR-AUC 0.997  ROC-AUC 0.998
+LR baseline, no ports (500k sample)        F1 0.942  PR-AUC 0.981  ROC-AUC 0.986
+DST_PORT lookup P(miner|port)              F1 0.952  PR-AUC 0.962  ROC-AUC 0.969
+port rule (23 ports, >90% miner in Dec-Jan) F1 0.945  PR-AUC 0.935  ROC-AUC 0.948

@@ -1,0 +1,14 @@
+# Python 3.13 (tested with 3.13.5 on Windows 11)
+numpy==2.5.3
+pandas==3.0.6
+pyarrow==26.0.1
+scipy==1.18.1
+scikit-learn==1.9.1
+skore==0.26.0
+skrub==0.11.0
+matplotlib==3.11.2
+jupytext==1.19.7
+nbconvert==7.17.2
+ipykernel==7.4.0
+pytest==9.2.0
+-e .

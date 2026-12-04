@@ -1,0 +1,231 @@
+% ESILV A4 Machine Learning Project -- Step 2 report (week 2). Compiles with pdfLaTeX (Overleaf default).
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,margin=2cm,top=1.7cm,bottom=1.8cm]{geometry}
+\usepackage{microtype}
+\usepackage{tabularx,array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{titlesec}
+\usepackage{multicol}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=1pt,topsep=2pt}
+\captionsetup[table]{position=above,skip=3pt,font=small,labelfont=bf}
+\setlength{\textfloatsep}{8pt}
+\setlength{\intextsep}{6pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+{\small ESILV -- A4 Machine Learning Project \quad|\quad Step 2: data preparation, baseline and first AutoML pipeline}\\[8pt]
+{\LARGE\bfseries Is Cryptomining Detection Really Solved?}\\[5pt]
+Youssef Kharroubi \quad$\cdot$\quad Ali Ben Yezza \quad$\cdot$\quad Théotime Archas \quad (group CCC1)\\[2pt]
+{\small Code: \texttt{cryptomining-audit/} \quad Experiments are numbered as in \texttt{journal/JOURNAL.md}}
+\end{center}
+
+\section{Raw data analysis and pre-processing}
+We work on the design file of CESNET-MINER22 only (2,024,903 TCP flows, 14 December 2021 to 10 February 2022, 59
+captured days). The March evaluation file is the test set and is not read in this step. The label is Miner (34.3\% of
+the flows, between 32.6\% and 37.4\% per month) or Other; we code Miner as 1. Always answering Other already gives
+65.7\% accuracy on the raw rows and 59.1\% after deduplication, so accuracy is not used.
+
+The scalar columns have no missing value. The four arrays describing the first 30 packets are shorter than 30 for 60.5\%
+of the flows, simply because these flows have fewer packets: this missingness is structural. Three facts shape every
+later choice:
+\begin{itemize}
+  \item \textbf{Duplicates.} 41.3\% of the rows repeat an earlier flow once timestamps and source port are ignored
+  (1,189,505 unique flows remain, 40.9\% Miner). No duplicate group has conflicting labels.
+  \item \textbf{Sessions.} The exporter cuts a long TCP connection into 300 s flows. Chaining the flows of the same
+  port pair separated by less than one hour of silence, 49\% of the Miner flows belong to sessions longer than 24 h.
+  \item \textbf{Shortcuts.} On December--January, 15 destination ports used by miners in more than 90\% of their flows
+  carry 98.0\% of the Miner flows and less than 0.005\% of the Other flows; this is expected, since the labels were built from
+  pool IP:port rules. Source ports below 1024 appear in 27.9\% of the Other flows and never in Miner flows: a trace of
+  the single benign subnet, not of mining.
+\end{itemize}
+
+Among the 31 behaviour features built below, 5 pairs have a correlation above 0.9 (for example packets in both
+directions, 0.975) and a PCA needs 12 components for 90\% of the variance. The features are redundant but not
+low-rank, so we keep them readable and let regularisation and selection handle the redundancy. Table~\ref{tab:prep}
+lists each pre-processing choice and why we made it.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Pre-processing choices. Row-wise steps run before the split; fitted steps are inside the scikit-learn Pipeline.}
+\label{tab:prep}
+\begin{tabularx}{\linewidth}{|l|L|L|}
+\hline
+\textbf{Issue} & \textbf{Decision} & \textbf{Justification} \\ \hline
+Duplicated flows (41.3\%) & keep the earliest copy, before any split, label not used & a twin in training turns
+validation into a memory test (30.4\% of February rows had a twin in December--January) \\ \hline
+Sessions over several days & group flows into sessions; never split a session & otherwise the model is validated on
+another slice of a connection it was trained on \\ \hline
+Packet arrays stored as text & 30 sizes, 30 directions, 29 gaps between packets & numeric inputs; the gaps carry the
+timing, never the absolute date \\ \hline
+Short flows (60.5\%) & NaN kept for trees; 0 plus a missing indicator for linear models & structural missingness;
+trees handle NaN natively \\ \hline
+TIME\_FIRST, TIME\_LAST & replaced by the duration & absolute dates would let a model learn the capture calendar \\ \hline
+PROTOCOL; ACK and URG flags & dropped & constant (always TCP, ACK always set, URG never) \\ \hline
+TCP\_FLAGS as an integer & four binary bits (FIN, SYN, RST, PSH) & the integer code has no order \\ \hline
+Heavy-tailed counters & log(1 + x) for bytes, packets, duration and gaps & ranges cover 6 orders of magnitude \\ \hline
+Scale differences & StandardScaler, linear models only, fitted on the training fold & trees do not need it; fitting
+it on all data would leak \\ \hline
+SRC\_PORT, DST\_PORT & excluded from the behaviour view; DST\_PORT only in the shortcut references & both reveal the
+labelling rule or the benign subnet, not mining \\ \hline
+\end{tabularx}
+\end{table}
+
+The behaviour view therefore has 31 summary features (counters, ratios, duration, flag bits, statistics of the first
+30 packets) and, optionally, the 89 raw packet values.
+
+\section{Learning and testing plan}
+\begin{table}[!htb]
+\centering\small
+\caption{Data blocks, in time order (counts after deduplication, on the 200,000-flow sample used for the searches).}
+\label{tab:plan}
+\begin{tabularx}{\linewidth}{|l|l|L|r|}
+\hline
+\textbf{Block} & \textbf{Period} & \textbf{Use} & \textbf{Flows} \\ \hline
+Tuning & 14 Dec 2021 -- 30 Jan 2022 & every choice; 5-fold forward-chaining CV, 24 h gap, purged sessions & 163,223 \\ \hline
+Validation & 1 -- 10 Feb 2022 & confirms the choices; sessions already seen in tuning removed & 32,825 \\ \hline
+Test & March 2022 & final evaluation, read once in week 4 & 1,075,576 (raw) \\ \hline
+\end{tabularx}
+\end{table}
+
+Each CV fold trains on the past and validates on the next block. Training flows of the 24 hours before the block are
+dropped, and validation flows whose session appears in training are removed (0 to 21\% of a block). Overfitting is
+read from the gap between training and CV scores, underfitting from the distance to the references. February is never
+used to choose anything. Leakage is controlled by tests in \texttt{tests/test\_protocol.py}: deduplication, disjoint
+blocks and sessions, folds that only look at the past, row-wise features, no port or timestamp in the behaviour view,
+no read of the March file.
+
+The main metric is PR-AUC (average precision of the Miner class). We also report the recall at 0.1\% false positives
+(about 23 false alerts a day for the 22,500 benign flows of the subnet), F1 to compare with published work, and the
+Matthews correlation coefficient. The recall at 0.1\% is read on the scored data, so it is an upper bound until the
+threshold is frozen on the last tuning fold (week 3). The 95\% intervals resample whole sessions, because flows of one
+session are not independent. The searches run on a random, time-ordered sample of 200,000 deduplicated flows (seed 42)
+so that they fit on a laptop.
+
+\section{References and baseline}
+Two references frame every model: the class prior, and the destination port, either as a lookup of the Miner share of
+each port or as a rule flagging ports with more than 90\% Miner flows. Both are fitted inside each training fold.
+
+The baseline is an L2-regularised logistic regression on the 31 behaviour features, in a Pipeline that imputes, then
+scales, then classifies. We tuned the regularisation strength C (0.001 to 100) and the class weighting by grid search on
+the CV. The score reaches a plateau from C = 0.1, so we keep the most regularised setting within one standard error of
+the best, C = 0.01 with balanced weights. It is the most stable choice and changes PR-AUC by less than 0.001. Its
+largest coefficients are the mean and maximum client packet size, the byte ratio and the share of client packets.
+
+\begin{table}[!htb]
+\centering\small
+\caption{References, baseline and AutoML v0.1 (no port in any model below the references).}
+\label{tab:results}
+\begin{tabularx}{\linewidth}{|L|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{CV PR-AUC} & \textbf{Feb PR-AUC [95\% CI]} & \textbf{Feb recall at 0.1\% FPR} & \textbf{Feb F1} \\ \hline
+Class prior & 0.398 $\pm$ 0.058 & 0.430 [0.401, 0.461] & 0 & 0 \\ \hline
+Port lookup (destination port only) & 0.986 $\pm$ 0.010 & 0.995 [0.988, 0.999] & 0.990 & 0.995 \\ \hline
+Port rule (ports over 90\% Miner) & 0.981 $\pm$ 0.015 & 0.979 [0.967, 0.988] & 0.963 & 0.981 \\ \hline
+Baseline: logistic regression & 0.991 $\pm$ 0.005 & 0.997 [0.995, 0.998] & 0.732 & 0.976 \\ \hline
+AutoML: logistic regression & 0.995 $\pm$ 0.004 & 0.998 [0.997, 0.999] & 0.781 & 0.983 \\ \hline
+AutoML: decision tree & 0.995 $\pm$ 0.005 & 0.999 [0.998, 0.999] & 0.978 & 0.987 \\ \hline
+AutoML: random forest & 0.9997 $\pm$ 0.0005 & 1.0000 [1.0000, 1.0000] & 0.998 & 0.998 \\ \hline
+AutoML: gradient boosting (chosen by CV) & 0.9998 $\pm$ 0.0003 & 0.980 [0.974, 0.985] & 0 & 0.988 \\ \hline
+Bagging of the tuned tree (50 trees) & 0.996 $\pm$ 0.005 & 0.9994 [0.9992, 0.9996] & 0.981 & 0.991 \\ \hline
+Soft voting (logistic, forest, boosting) & 0.9995 $\pm$ 0.0007 & 0.9999 [0.9998, 0.9999] & 0.998 & 0.998 \\ \hline
+Stacking (same three, logistic meta-model) & 0.9997 $\pm$ 0.0004 & 0.9999 [0.9999, 1.0000] & 0.998 & 0.999 \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{State of the art}
+Published results on CESNET-MINER22 are high (Table~\ref{tab:sota}), but they are not directly comparable with ours.
+Enhanced DeCrypto groups flows by IP address over windows of 10 minutes to 24 hours, which our anonymised data cannot
+reproduce. NetTiSA uses its own extended flow features. Both are evaluated on March, while our numbers are on February.
+The figures below were read in the papers' result tables.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Published results on CESNET-MINER22 (evaluation part, March 2022).}
+\label{tab:sota}
+\begin{tabularx}{\linewidth}{|l|L|c|c|}
+\hline
+\textbf{Method} & \textbf{Unit and features} & \textbf{Accuracy} & \textbf{F1} \\ \hline
+DeCrypto (NordSec 2022), as reported in NetTiSA & per flow, several weak detectors combined & 0.937 & 0.906 \\ \hline
+Enhanced DeCrypto (CNSM 2023) & IP:port to IP dependencies, time windows & 0.973 & 0.961 \\ \hline
+NetTiSA (Computer Networks 2024) & per flow, time-series flow features & -- & 0.962 \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{First AutoML pipeline (version 0.1) and ensembles (version 0.2)}
+Version 0.1 is a single scikit-learn Pipeline whose steps are searched by RandomizedSearchCV (40 configurations, 5 time
+folds, PR-AUC):
+\begin{itemize}
+  \item \textbf{Data preparation:} imputation and scaling, or none for trees.
+  \item \textbf{Feature engineering:} the 31 summary features, with or without the 89 raw packet values.
+  \item \textbf{Automatic selection:} none, or SelectKBest with 10 or 25 features.
+  \item \textbf{Model selection and tuning:} logistic regression, decision tree, random forest or gradient boosting,
+  with their hyperparameters.
+\end{itemize}
+
+Tree ensembles reach a CV PR-AUC of 0.9997 to 0.9998 without any port. Selection never helped. The CV cannot separate
+the gradient boosting from the random forest, but February does. The boosting, chosen by CV, gives a probability of
+exactly 1.0 to 220 of the 18,711 benign February flows, so at 0.1\% false positives it catches nothing.
+
+These false alarms are long, low-traffic sessions, mostly on ports 443 and 8883 (MQTT over TLS). This periodic
+keep-alive traffic looks like a miner's pool connection, and an overconfident model cannot rank it below real miners.
+
+
+Version 0.2 adds the ensembles of Lab 6 on top of the tuned models. A grid search on the bagging of the tuned tree
+keeps 50 trees on full bootstrap samples. Soft voting averages the probabilities of the logistic regression, the
+random forest and the boosting, and stacking learns these weights with a logistic regression on out-of-fold
+probabilities. Averaging with the two other families removes the overconfidence of the boosting: its February recall
+at 0.1\% false positives goes from 0 to 0.998. Stacking is seven times slower to fit than voting, for no measurable
+gain. On the CV alone, the random forest and the stacking are tied, so both the forest and the voting ensemble stay
+candidates for week 3. On February, the best models differ by less than 0.0002 in PR-AUC, which is less than what this validation
+set can resolve.
+
+\section{Risks, failure modes and prioritised plan}
+The scores above are not yet evidence of mining detection. An honest reading needs five warnings:
+\begin{itemize}
+  \item \textbf{Shortcuts without ports.} The port-free logistic regression already beats the port lookup in CV.
+  84\% of Miner flows last 295 to 330 s, against 39\% of Other flows, so duration (the exporter timeout) or the
+  benign subnet may still drive the predictions (hypothesis H2).
+  \item \textbf{Keep-alive look-alikes.} Periodic benign connections (MQTT, TLS keep-alives) are the main error, and
+  overconfident models cannot rank them.
+  \item \textbf{Test contamination.} During week 1, an exploration script read the March labels (AI\_AUDIT, flaw 1).
+  March is not a fully blind test. We will also report it on the March flows without a twin in the design file.
+  \item \textbf{Optimistic uncertainty.} Without IP addresses, one host can appear in several sessions, so even the
+  session bootstrap is optimistic. The Miner share is far above real traffic, so precision is overestimated.
+  \item \textbf{Selection bias.} The CV scores of tuned models come from the folds that chose them. February is the
+  unbiased check, and March the final one.
+\end{itemize}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Prioritised plan for weeks 3 and 4.}
+\label{tab:plan2}
+\begin{tabularx}{\linewidth}{|c|L|l|}
+\hline
+\textbf{\#} & \textbf{Task} & \textbf{Owner} \\ \hline
+1 & Ablations of the behaviour view (duration, flags, directions, sizes, timing) to test H2 & Kharroubi, Ben Yezza \\ \hline
+2 & Held-out mining ports: train without some port groups, recall on them (H3) & Archas \\ \hline
+3 & Frozen alert threshold for 0.1\% FPR, set on the last tuning fold & Ben Yezza \\ \hline
+4 & Regularised and calibrated boosting; error analysis of keep-alive false alarms & Ben Yezza, Archas \\ \hline
+5 & Train/March shift per feature (effect sizes, without March labels) & Kharroubi \\ \hline
+6 & Paired session bootstrap: best port-free model vs baseline & Ben Yezza \\ \hline
+7 & 1D CNN on the packet sequences (stratified sample), then the single March test & Archas, all \\ \hline
+\end{tabularx}
+\end{table}
+
+Generative AI tools were used during this step. Their use is documented in the \texttt{ai\_governance/} folder
+(\texttt{PROMPT\_LOG.md} and \texttt{AI\_AUDIT.md}).
+
+\end{document}

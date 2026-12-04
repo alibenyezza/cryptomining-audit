@@ -1,0 +1,13 @@
+after dedup: train 993285 rows (miner 0.406) | Feb validation 196220 rows (miner 0.424)
+
+validation = Feb 2022, deduplicated, no twin in Dec-Jan
+DST_PORT alone (P(miner|port) lookup)          F1 0.995  PR-AUC 0.995  recall@FPR0.1% 0.991
+port rule (15 ports >90% miner)                F1 0.988  PR-AUC 0.986  recall@FPR0.1% 0.976
+HGB, all features (with ports)                 F1 0.999  PR-AUC 1.000  recall@FPR0.1% 0.995
+HGB, behaviour view (no ports)                 F1 0.997  PR-AUC 1.000  recall@FPR0.1% 0.988
+HGB, no ports, no duration                     F1 0.997  PR-AUC 1.000  recall@FPR0.1% 0.986
+HGB, no ports, no flags/directions             F1 0.997  PR-AUC 1.000  recall@FPR0.1% 0.989
+HGB, no ports, no duration/flags/directions    F1 0.997  PR-AUC 1.000  recall@FPR0.1% 0.988
+LR baseline, behaviour view (500k sample)      F1 0.967  PR-AUC 0.991  recall@FPR0.1% 0.541
+
+Other flows per captured day (training file): 22532 over 59 days
