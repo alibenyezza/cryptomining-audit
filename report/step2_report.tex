@@ -29,7 +29,7 @@
 {\small ESILV -- A4 Machine Learning Project \quad|\quad Step 2: data preparation, baseline and first AutoML pipeline}\\[8pt]
 {\LARGE\bfseries Is Cryptomining Detection Really Solved?}\\[5pt]
 Youssef Kharroubi \quad$\cdot$\quad Ali Ben Yezza \quad$\cdot$\quad Théotime Archas \quad (group CCC1)\\[2pt]
-{\small Code: \texttt{cryptomining-audit/} \quad Experiments are numbered as in \texttt{journal/JOURNAL.md}}
+{\small Code: \url{https://github.com/alibenyezza/cryptomining-audit} \quad Experiments are numbered as in \texttt{journal/JOURNAL.md}}
 \end{center}
 
 \section{Raw data analysis and pre-processing}
@@ -206,6 +206,22 @@ The scores above are not yet evidence of mining detection. An honest reading nee
   session bootstrap is optimistic. The Miner share is far above real traffic, so precision is overestimated.
   \item \textbf{Selection bias.} The CV scores of tuned models come from the folds that chose them. February is the
   unbiased check, and March the final one.
+\end{itemize}
+
+\textbf{Two problems found when re-running the pipeline.} We rebuilt the data from scratch on another machine,
+following our own instructions, to check that the results can be reproduced.
+\begin{itemize}
+  \item \textbf{Wrong date unit.} With the pandas version we pin (3.0.6), dates are stored in microseconds, while our
+  code converted them as if they were in nanoseconds. Every date fell in January 1970: the tuning set got 200,000
+  flows, February was empty and the sessions were wrong, without any error message. We fixed the conversion and,
+  after rebuilding, found again the 163,223 tuning and 32,825 validation flows. All the numbers of this report are
+  therefore unchanged (AI\_AUDIT, flaw 12).
+  \item \textbf{A leak inside the stacking.} To learn its weights, the stacking predicts each of 5 contiguous blocks
+  of the tuning set with models trained on the 4 others. These blocks cut long sessions in two: depending on the
+  block, 7\% to 40\% of the flows share their session with the training part, and 4 of the 5 blocks are predicted
+  by models that also saw later flows. Only the weights of the stacking are biased; its scores in
+  Table~\ref{tab:results} are not, because the outer CV and February are purged. Since stacking brings no gain over
+  soft voting, we drop it in week 3 and keep soft voting (AI\_AUDIT, flaw 11).
 \end{itemize}
 
 \begin{table}[!htb]
