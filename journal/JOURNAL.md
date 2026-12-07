@@ -40,13 +40,14 @@
 | `02_logreg_baseline` | tuned L2 logistic regression, behaviour view without ports | done | C = 0.01 (1-SE rule): PR-AUC 0.991 ± 0.005 (CV), 0.997 Feb; recall@0.1%FPR 0.54 ± 0.28 (oracle) | [design note](02_logreg_baseline.md) |
 | `03_automl_v01` | randomized search over features, selection, model family, hyperparameters | done | HGB 0.9998 (CV) but 0.980 Feb (220 benign flows scored 1.0); RF 0.9997 / 1.000 | [design note](03_automl_v01.md) |
 | `04_ensembles_v02` | bagging and soft voting of the tuned models (Lab 6, version 0.2; stacking removed in step 3, AI_AUDIT flaw 11) | done | soft voting 0.9995 (CV), 0.9999 Feb, recall@0.1%FPR Feb 0.998 | [design note](04_ensembles_v02.md) |
+| `05_heldout_ports` | port-free forest trained without the miners of one port, recall on that port (H3) | done | recall 0.94-1.00 on 4444, 14444, 443, 0.87 on 5555, collapses to 0.03 on 3333 | [design note](05_heldout_ports.md) |
 
 ## Backlog
 
 | # | Item | Source |
 |---|---|---|
 | B1 | Ablations of the behaviour view (duration, TCP flags, directions, sizes, timing) to test H2 | spec O1 |
-| B2 | Held-out mining ports: train without some port groups, measure recall on them (H3) | spec O3 |
+| B2 | Held-out mining ports: train without some port groups, measure recall on them (H3) - done in 05 | spec O3 |
 | B3 | Alert threshold for 0.1% FPR set on the last tuning fold, then frozen | spec O4 |
 | B4 | Train/March covariate shift (effect sizes per feature), without reading March labels | spec Section 7 |
 | B5 | Paired bootstrap test best port-free model vs baseline | spec O5 |
