@@ -138,7 +138,10 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
 - **How it was caught:** found while reviewing the ensemble code, then measured on the 163,223 tuning flows.
   - Share of flows whose session also appears in the training part, per block: 14.0%, 40.3%, 26.0%, 7.4%, 6.6%.
   - This is as much as the 0 to 21% that made us fix the outer CV in flaw 8.
-- **Fix (planned for step 3):** remove the stacking and keep the soft voting. Voting only averages the probabilities, so it has no meta-model and no inner KFold. The report already says stacking is seven times slower for no measurable gain.
+- **Fix (verified, step 3):** the stacking was removed from `experiments/04_ensembles_v02.py` and the soft voting kept. Voting only averages the probabilities, so it has no meta-model and no inner KFold. The notebook was run again: the bagging and soft voting scores did not change.
+- **Before / after:**
+  - Before: stacking CV PR-AUC 0.9997 ± 0.0004, February 0.9999, 199 s to fit, weights learned on folds that split sessions.
+  - After: soft voting CV PR-AUC 0.9995 ± 0.0007, February 0.9999, recall at 0.1% FPR 0.998, 28 s to fit, no inner split.
 
 ## 12. Timestamps converted with the wrong unit
 
