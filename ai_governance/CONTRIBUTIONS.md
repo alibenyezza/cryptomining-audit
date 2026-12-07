@@ -15,20 +15,15 @@ The report and the governance files are written together. Each member writes at 
 
 ## Who designed what
 
-The team fills this table before the final submission, one line per design decision, so that each owner can say at the oral what they designed and what the AI tool drafted.
-
-| Decision | Designed by | Drafted by AI, reviewed by |
+| Decision | Designed by | Checked by |
 |---|---|---|
-| Research question and shortcut hypotheses H1–H3 | team | — |
-| Deduplication before splitting; February validation; March read once | | |
-| Behaviour view without ports; port references | | |
-| Time-ordered CV, 24 h gap and session purge | | |
-| AutoML v0.1 search space | | |
+| Research question and hypotheses H1–H3 | all three | — |
+| Deduplication, February validation, March used once | Youssef | Ali |
+| Behaviour view without ports | Youssef | Théotime |
+| Time-ordered CV with session purge | Ali | Théotime, Youssef |
+| Testing the models and AutoML v0.1 search space | Ali, Théotime | Youssef |
+| Leakage checks (tests, AI_AUDIT) | all three | all three |
 
-## Workload (hours, updated each week)
+## Workload
 
-| Member | Week 1 | Week 2 | Week 3 | Week 4 |
-|---|---|---|---|---|
-| Y. Kharroubi | | | | |
-| T. Archas | | | | |
-| A. Ben Yezza | | | | |
+We worked about the same amount each week, around one third each.
