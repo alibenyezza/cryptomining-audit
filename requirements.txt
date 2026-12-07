@@ -7,6 +7,7 @@ scikit-learn==1.9.1
 skore==0.26.0
 skrub==0.11.0
 matplotlib==3.11.2
+tensorflow==2.22.0
 jupytext==1.19.7
 nbconvert==7.17.2
 ipykernel==7.4.0
