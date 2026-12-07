@@ -43,3 +43,16 @@ for port in PORTS:
                   "recall, standard training": port_recall(standard, port),
                   "recall, port held out": port_recall(heldout, port)}
 pd.DataFrame(rows).T
+
+# %% [markdown]
+# ## Why 3333 collapses: medians of a few features on the tuning set
+# Diagnosis only, on the tuning set (no choice is made from it).
+
+# %%
+f = make_views(tune)["behaviour"]
+group = pd.Series("other miners", index=tune.index)
+group[(tune["DST_PORT"] == 3333) & (tune["y"] == 1)] = "3333 miners"
+group[tune["y"] == 0] = "Other (benign)"
+cols = ["log_duration", "log_packets", "log_packets_rev", "log_bytes", "log_bytes_rev", "ppi_n", "client_share",
+        "log_iat_median"]
+f[cols].groupby(group).median().T.round(2)
