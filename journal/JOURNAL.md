@@ -39,7 +39,7 @@
 | `01_references` | majority prior, port lookup and port rule (shortcut floor) | done | port lookup PR-AUC 0.986 ± 0.010 (CV), 0.995 Feb; dummy 0.398 | [design note](01_references.md) |
 | `02_logreg_baseline` | tuned L2 logistic regression, behaviour view without ports | done | C = 0.01 (1-SE rule): PR-AUC 0.991 ± 0.005 (CV), 0.997 Feb; recall@0.1%FPR 0.54 ± 0.28 (oracle) | [design note](02_logreg_baseline.md) |
 | `03_automl_v01` | randomized search over features, selection, model family, hyperparameters | done | HGB 0.9998 (CV) but 0.980 Feb (220 benign flows scored 1.0); RF 0.9997 / 1.000 | [design note](03_automl_v01.md) |
-| `04_ensembles_v02` | bagging, soft voting and stacking of the tuned models (Lab 6, version 0.2) | done | stacking 0.9997 (CV), 0.9999 Feb; soft voting 0.9995 / 0.9999, recall@0.1%FPR Feb 0.998 | [design note](04_ensembles_v02.md) |
+| `04_ensembles_v02` | bagging and soft voting of the tuned models (Lab 6, version 0.2; stacking removed in step 3, AI_AUDIT flaw 11) | done | soft voting 0.9995 (CV), 0.9999 Feb, recall@0.1%FPR Feb 0.998 | [design note](04_ensembles_v02.md) |
 
 ## Backlog
 

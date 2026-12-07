@@ -48,3 +48,4 @@ Do ensembles of the tuned models (bagging, soft voting, stacking) improve the po
   - On CV alone, stacking and the random forest are tied (0.9997). Soft voting is the cheaper ensemble.
   - None of these scores says what the models use. The ablations (B1) and held-out ports (B2) come before any further tuning.
   - Candidate finalists for week 3: random forest, soft voting.
+- **Step 3 update:** stacking removed, its inner KFold split sessions (AI_AUDIT, flaw 11). Bagging and soft voting scores unchanged after re-running.

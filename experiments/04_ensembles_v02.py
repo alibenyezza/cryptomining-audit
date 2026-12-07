@@ -1,13 +1,12 @@
 # %% [markdown]
-# # 04_ensembles_v02 - bagging, soft voting and stacking (Lab 6, part II; AutoML version 0.2)
+# # 04_ensembles_v02 - bagging and soft voting (Lab 6, part II; AutoML version 0.2)
 # Base models: the best configuration of each family found by 03 (`tuned_models`). Same protocol: choices on the
 # Dec-Jan purged time CV, February only confirms. Design note: `journal/04_ensembles_v02.md`.
 
 # %%
 import pandas as pd
-from sklearn.ensemble import BaggingClassifier, StackingClassifier, VotingClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GridSearchCV, KFold
+from sklearn.ensemble import BaggingClassifier, VotingClassifier
+from sklearn.model_selection import GridSearchCV
 from sklearn.tree import DecisionTreeClassifier
 
 from cryptoaudit import SEED
@@ -38,16 +37,13 @@ grid.fit(X_tune, y_tune)
 pd.DataFrame(grid.cv_results_)[["params", "mean_test_score", "std_test_score"]].round(4)
 
 # %% [markdown]
-# ## Soft voting and stacking of three different families (linear, bagged trees, boosted trees)
-# Stacking learns its weights on out-of-fold predictions; contiguous blocks (KFold without shuffling) keep the
-# time order inside the tuning set.
+# ## Soft voting of three different families (linear, bagged trees, boosted trees)
+# Stacking was removed in step 3: its inner KFold split sessions (AI_AUDIT, flaw 11).
 
 # %%
 members = [("logreg", base["logreg"]), ("forest", base["forest"]), ("hgb", base["hgb"])]
 ensembles = {
     "bagging_tree": grid.best_estimator_,
     "soft_voting": VotingClassifier(members, voting="soft"),
-    "stacking": StackingClassifier(members, final_estimator=LogisticRegression(max_iter=1000),
-                                   cv=KFold(5, shuffle=False), stack_method="predict_proba"),
 }
 evaluate_models(ensembles, X_tune, y_tune, X_valid, y_valid, cv, "04_ensembles_v02", valid["session"], n_jobs=5)
