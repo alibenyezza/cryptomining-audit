@@ -14,7 +14,7 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
 | 8 | "A one-day gap keeps a connection on one side of the split": false (temporal leakage through sessions) | A. Ben Yezza (independent review) | 2 |
 | 9 | Recall at 0.1% FPR presented as an operating recall (threshold read on the scored data) | A. Ben Yezza (independent review) | 2 |
 | 10 | Class imbalance assumed instead of measured (unverified data assumption) | Y. Kharroubi | 1 |
-| 11 | (T. Archas, to write) | T. Archas | |
+| 11 | Stacking trained on folds that split sessions (leakage inside the ensemble) | T. Archas | 2 |
 
 ---
 
@@ -127,8 +127,14 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
 - **Fix (verified):** the specification now reports the measured share, justifies PR-AUC by its focus on the Miner class rather than by rarity, adds recall at a fixed FPR because it does not depend on the class ratio, notes that 34% is far above real-network prevalence, and the undersampling fallback was removed.
 - **Before / after:** "Miner flows expected to be a small minority" → "34.3% Miner flows, moderately imbalanced; precision on this data overestimates precision on a real network".
 
-## 11. (T. Archas)
+## 11. Stacking trained on folds that split sessions
 
-- **AI output:**
+- **AI output:** in `experiments/04_ensembles_v02.py`, the stacking uses `KFold(5, shuffle=False)` to build the predictions its meta-model learns from, with the comment "contiguous blocks (KFold without shuffling) keep the time order inside the tuning set".
 - **Root cause:**
-- **Fix (verified, before / after):**
+  - The blocks are cut at a date, so a long mining session can sit on both sides of a cut (the same problem as flaw 8).
+  - To predict one block, the base models are also trained on the blocks after it, so on the future.
+- **Why it matters:** the meta-model learns its weights on predictions that are too good, so it can trust the models that memorise sessions too much. The published scores are not affected, because the outer CV and February are purged.
+- **How it was caught:** found while reviewing the ensemble code, then measured on the 163,223 tuning flows.
+  - Share of flows whose session also appears in the training part, per block: 14.0%, 40.3%, 26.0%, 7.4%, 6.6%.
+  - This is as much as the 0 to 21% that made us fix the outer CV in flaw 8.
+- **Fix (planned for step 3):** remove the stacking and keep the soft voting. Voting only averages the probabilities, so it has no meta-model and no inner KFold. The report already says stacking is seven times slower for no measurable gain.
