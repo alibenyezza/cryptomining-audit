@@ -52,13 +52,29 @@ Tools used: Claude (Anthropic) through Claude Code and claude.ai; IBM Bob was us
 - **Prompt v2 (constrained, paraphrased):** I sent back the real column list printed by `train.columns.tolist()` and asked for the class counts and proportions, missing values and exact duplicates computed on the design file only, without opening the March file.
 - **Outcome kept:** column names stripped of their type prefix; 2,024,903 rows, 16 columns, no missing values, 3,429 exact duplicates, 34.3% Miner. These figures went into the specification and were later superseded by the content-based deduplication of `data.py`.
 
-## Entry 4 — (T. Archas, to write)
+## Entry 4 — Measuring a leak inside the stacking (week 2)
 
-- **Decision at stake:**
-- **Prompt v1 (bare):**
+- **Author:** T. Archas
+- **Decision at stake:** data leakage check on the ensembles of step 2, and whether the measured numbers can be trusted.
+- **Prompt v1 (bare, in French, paraphrased and grouped from several messages; the context had been given earlier in the same session):**
+  > Context: we work on cryptomining detection in network flows (CESNET-MINER22). In `experiments/04_ensembles_v02.py`, the stacking uses `KFold(5, shuffle=False)` to train its meta-model. We think there may be a leak, because long mining sessions are cut into 300 s flows and can sit on both sides of a block.
+  > What is the simplest fix for this leak? Can you measure it? I may have the dataset in my old project folder; if not, can you download it?
 - **What went wrong:**
-- **Prompt v2 (constrained: schema, leakage boundaries, assumptions, fallback):**
+  - The dataset was not on the machine, so it was downloaded from Zenodo and rebuilt with `python -m cryptoaudit.data`.
+  - The first measurement was wrong without any error. With pandas 3.0.6 (the version pinned in `requirements.txt`), dates are read in microseconds, while `data.py` divides by 1e9 as if they were nanoseconds. Every date fell in January 1970: 200,000 tuning flows instead of 163,223, February empty, wrong sessions.
+- **Prompt v2 (in French, paraphrased and grouped from several messages):**
+  > Same context, plus: the first measurement is not reliable. The tuning set had 200,000 flows instead of the 163,223 of the report, because pandas 3 reads dates in microseconds and `data.py` divides by 1e9.
+  > Did you manage to measure the leak? Clone the repository on my machine, and if you rebuild the data, watch out for the pandas microseconds / nanoseconds error.
+- **What still went wrong:** the dates were now watched, but the prompt did not say which numbers to check, nor what to do if the leak turned out to be zero.
+- **Prompt v3 (constrained: schema, leakage boundaries, checks, fallback; in French, translated):**
+  > Context: we want to know if the stacking of `experiments/04_ensembles_v02.py` leaks. It builds the predictions of its meta-model with `KFold(5, shuffle=False)` on the tuning set, and our long mining sessions could sit on both sides of a block.
+  > What I ask: for each of the 5 blocks, measure the share of flows whose session also appears in the training part. Give the total, then Miner and Other separately.
+  > Data: only the design file (`data/processed/design.parquet`, 2,024,903 flows from 14/12/2021 to 10/02/2022). Do not touch the March file, it is our final test. `t_first` is in seconds since 1970, `session` groups the flows of the same port pair separated by less than one hour, `y` is 1 for a Miner.
+  > Before giving the numbers, check two things: the dates go from 14/12/2021 to 10/02/2022, and the tuning set has 163,223 flows as in our report. If not, stop and find why (think of pandas 3 reading dates in microseconds).
+  > If the share is close to 0 in every block, just say so: the leak would be negligible, and I do not want to claim one that does not exist.
 - **Outcome kept:**
+  - Checks passed: 2,024,903 flows from 14 Dec 2021 to 10 Feb 2022, 163,223 tuning flows and 32,825 validation flows, as in the report. March was not read.
+  - Share of flows whose session is also in the training part, per block: 14.0%, 40.3%, 26.0%, 7.4%, 6.6% (Miner 4.1% to 33.4%, Other 7.1% to 44.5%). The leak is real: see AI_AUDIT, flaw 11.
 
 ---
 
