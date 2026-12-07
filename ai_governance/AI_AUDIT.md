@@ -15,6 +15,7 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
 | 9 | Recall at 0.1% FPR presented as an operating recall (threshold read on the scored data) | A. Ben Yezza (independent review) | 2 |
 | 10 | Class imbalance assumed instead of measured (unverified data assumption) | Y. Kharroubi | 1 |
 | 11 | Stacking trained on folds that split sessions (leakage inside the ensemble) | T. Archas | 2 |
+| 12 | Timestamps converted with the wrong unit under the pinned pandas version (wrong API assumption) | T. Archas | 2 |
 
 ---
 
@@ -138,3 +139,19 @@ Substantive flaws found in the outputs of generative AI tools, with the root cau
   - Share of flows whose session also appears in the training part, per block: 14.0%, 40.3%, 26.0%, 7.4%, 6.6%.
   - This is as much as the 0 to 21% that made us fix the outer CV in flaw 8.
 - **Fix (planned for step 3):** remove the stacking and keep the soft voting. Voting only averages the probabilities, so it has no meta-model and no inner KFold. The report already says stacking is seven times slower for no measurable gain.
+
+## 12. Timestamps converted with the wrong unit
+
+- **AI output:** in `src/cryptoaudit/data.py`, `parse_chunk` and `split_array` turn dates into seconds with `astype("int64") / 1e9`, which assumes that pandas stores them in nanoseconds.
+- **Root cause:** with pandas 3.0.6, the version pinned in `requirements.txt`, these dates are stored in microseconds. The code relies on the old behaviour and nothing fails: the numbers are just wrong.
+- **Why it matters:** anyone who follows the README gets every date in January 1970.
+  - The tuning set has 200,000 flows instead of 163,223, and February is empty.
+  - Sessions, the 24 h gap and the gaps between packets are wrong.
+  - So the step 2 results could not be reproduced.
+- **How it was caught:** I (T. Archas) rebuilt the data from the README to measure the stacking leak (flaw 11, PROMPT_LOG entry 4). The tuning set had 200,000 flows instead of the 163,223 of the report, and the dates started in 1970.
+- **Fix (verified):**
+  - `astype("datetime64[ns]")` is added before `astype("int64")` in both places.
+  - After rebuilding `design.parquet`: dates from 14 Dec 2021 to 10 Feb 2022, 163,223 tuning flows and 32,825 validation flows, as in the report.
+- **Before / after:**
+  - Before: `first.astype("int64") / 1e9`, dates in 1970, 200,000 tuning flows.
+  - After: `first.astype("datetime64[ns]").astype("int64") / 1e9`, dates from Dec 2021 to Feb 2022, 163,223 tuning flows.
