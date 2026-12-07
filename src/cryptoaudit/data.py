@@ -32,7 +32,7 @@ def split_array(column, as_time=False):
     parts = column.str.strip("[]").str.split("|", expand=True).reindex(columns=range(N_PKT))
     if as_time:
         cols = [pd.to_datetime(parts[j], format="ISO8601", errors="coerce") for j in range(N_PKT)]
-        return np.column_stack([(c.astype("int64") / 1e9).where(c.notna()).to_numpy(float) for c in cols])
+        return np.column_stack([(c.astype("datetime64[ns]").astype("int64") / 1e9).where(c.notna()).to_numpy(float) for c in cols])
     return parts.apply(pd.to_numeric, errors="coerce").to_numpy(float)
 
 
@@ -40,7 +40,7 @@ def parse_chunk(chunk):
     out = pd.DataFrame({c: pd.to_numeric(chunk[c]).astype("int64") for c in SCALARS})
     first = pd.to_datetime(chunk["TIME_FIRST"], format="ISO8601")
     last = pd.to_datetime(chunk["TIME_LAST"], format="ISO8601")
-    out["t_first"] = first.astype("int64") / 1e9
+    out["t_first"] = first.astype("datetime64[ns]").astype("int64") / 1e9
     out["duration"] = (last - first).dt.total_seconds()
     out["y"] = (chunk["LABEL"] == "Miner").astype("int8")
 
