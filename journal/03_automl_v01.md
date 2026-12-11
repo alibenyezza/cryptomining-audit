@@ -26,7 +26,7 @@ Which standard model family, feature set and hyperparameters give the best port-
 
 - Selection on the CV folds is optimistic; February is the check.
 - A 200k-flow sample; 40 configurations do not cover the whole space.
-- Tree models may exploit subnet artefacts in duration or flags (H2), to be tested by ablation in week 3.
+- Tree models may exploit subnet artefacts in duration or flags (H2).
 
 ## Status
 

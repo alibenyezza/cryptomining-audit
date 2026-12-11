@@ -47,7 +47,6 @@
 
 | # | Item | Source |
 |---|---|---|
-| B1 | Ablations of the behaviour view (duration, TCP flags, directions, sizes, timing) to test H2 | spec O1 |
 | B2 | Held-out mining ports: train without some port groups, measure recall on them (H3) - done in 05 | spec O3 |
 | B3 | Alert threshold for 0.1% FPR set on the last tuning fold, then frozen | spec O4 |
 | B4 | Train/March covariate shift (effect sizes per feature), without reading March labels | spec Section 7 |

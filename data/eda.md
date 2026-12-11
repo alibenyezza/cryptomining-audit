@@ -82,4 +82,4 @@ Feature-to-feature: in the 31 behaviour features, 5 pairs have |r| > 0.9 (for ex
 ## Open questions
 
 - How many of the Miner flows on port 443 are TLS-wrapped pool connections? We cannot check it without server names.
-- Does the behaviour view still encode the benign subnet (duration, flags, sizes)? This is hypothesis H2, tested by ablation in week 3.
+- Does the behaviour view still encode the benign subnet (duration, flags, sizes)? This is hypothesis H2.
