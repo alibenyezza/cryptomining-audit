@@ -221,7 +221,7 @@ body.print .slide { background-size: 1920px 1080px; }
 </section>
 
 <!-- 8 -------------------------------------------------------------- -->
-<section class="slide" id="s8" data-notes="Théotime: To conclude: no, cryptomining detection is not solved on this benchmark. The port alone already reaches 0.995. Without ports, our models still score above 0.99, but only on the pools they already know. And a quieter miner on a new port is missed by both the forest and the CNN. So the published scores describe the known pools of the dataset more than mining in general. As for H2, we removed each group of features in turn: the packet sizes alone are enough to find the known miners, while the duration alone is not. Finally, the single test on March confirms these results: with an alert threshold frozen before looking at March, the soft voting catches 98.8 percent of the miners at 0.1 percent false positives, but on the same known pools. So for a SOC, these scores hold for known pools only: a new pool needs new training data. Thank you for your attention, we are happy to answer your questions.">
+<section class="slide" id="s8" data-notes="Théotime: To conclude: on this benchmark, cryptomining detection is only solved for the pools the models already know. The port alone already reaches 0.995. Without ports, our models still score above 0.99, but only on the pools they already know. And a quieter miner on a new port is missed by both the forest and the CNN. So the published scores describe the known pools of the dataset more than mining in general. As for H2, we removed each group of features in turn: the packet sizes alone are enough to find the known miners, while the duration alone is not. Finally, the single test on March confirms these results: with an alert threshold frozen before looking at March, the soft voting catches 98.8 percent of the miners at 0.1 percent false positives, but on the same known pools. So for a SOC, these scores hold for known pools only: a new pool needs new training data. Thank you for your attention, we are happy to answer your questions.">
   <canvas class="ascii" id="cv-lock" style="left:1190px; top:150px; width:600px; height:600px"></canvas>
   <h2>Conclusion</h2>
   <ul>
@@ -230,7 +230,7 @@ body.print .slide { background-size: 1920px 1080px; }
     <li>A quieter miner on a new port is missed <span>by both the forest and the CNN (H3, port 3333)</span></li>
     <li>March confirms it, with a threshold frozen in advance <span>98.8% of miners at 0.1% false positives, but on the same known pools</span></li>
   </ul>
-  <div class="decision"><b>Not solved: the scores describe the known pools</b><p>For a SOC, these scores hold for known pools only: a new pool needs new training data.</p></div>
+  <div class="decision"><b>Our answer: solved for known pools only</b><p>A miner on a new port is missed, so for a SOC a new pool needs new training data.</p></div>
   <div class="thanks">Thank you<small>Questions?</small></div>
 </section>
 </div>

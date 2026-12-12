@@ -296,7 +296,7 @@ However, these March flows still come from the same pools and the same subnet, s
 results but not a generalisation to new pools (H3).
 
 \section{Discussion and conclusion}
-So, is cryptomining detection solved on CESNET-MINER22? Not in the sense a SOC needs. The destination port alone
+So, is cryptomining detection solved on CESNET-MINER22? Only for the known pools, which is not what a SOC needs. The destination port alone
 already reaches a PR-AUC of 0.995 (H1). Without any port, our models still score 0.99 and more, but mostly thanks to the
 sizes of the flows, which are enough alone to separate the miners (H2). And the held-out ports show that the
 models learned these pools: a quieter kind of miner on a new port is missed by both the forest and the CNN (H3).
