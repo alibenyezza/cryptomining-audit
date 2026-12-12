@@ -1,0 +1,346 @@
+% ESILV A4 Machine Learning Project -- Final report (week 4). Compiles with pdfLaTeX (Overleaf default).
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage[a4paper,margin=2cm,top=1.7cm,bottom=1.8cm]{geometry}
+\usepackage{microtype}
+\usepackage{tabularx,array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{titlesec}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=1pt,topsep=2pt}
+\captionsetup[table]{position=above,skip=3pt,font=small,labelfont=bf}
+\setlength{\textfloatsep}{8pt}
+\setlength{\intextsep}{6pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+{\small ESILV -- A4 Machine Learning Project \quad|\quad Final report}\\[8pt]
+{\LARGE\bfseries Is Cryptomining Detection Really Solved?}\\[3pt]
+{\large Auditing shortcuts in the CESNET-MINER22 network benchmark}\\[5pt]
+Youssef Kharroubi \quad$\cdot$\quad Ali Ben Yezza \quad$\cdot$\quad Théotime Archas \quad (group CCC1, major Cloud
+Computing \& Cybersecurity)\\[2pt]
+{\small Code: \url{https://github.com/alibenyezza/cryptomining-audit} \quad Experiments are numbered as in \texttt{journal/JOURNAL.md}}
+\end{center}
+
+\section{Business scope}
+Cryptojacking is when an attacker mines a cryptocurrency (mostly Monero) on the machines of someone else: the victim
+pays the electricity or the cloud bill, and the attacker keeps the reward. Cloud services are a common target [6], and
+mining also means that the attacker already runs code on the machine, so it is often the first visible sign of a bigger
+compromise. To mine, a miner joins a mining pool and keeps a long and regular connection to it. This leaves a trace in
+the network flows (the summaries of each connection that routers and cloud providers already record, like the VPC flow
+logs).
+
+Several detectors classify the flows as mining or not. On the public benchmark CESNET-MINER22 [2], they report F1-scores
+of 0.906 for DeCrypto [1] (as reported in [4]), 0.961 for Enhanced DeCrypto [3] and 0.962 for NetTiSA [4]. But before a
+Security Operations Center (SOC) trusts such a detector, one question has to be answered: do these scores come from
+the mining behaviour, or from artefacts of the dataset? Indeed, the Miner labels were built from rules on known pool
+IP:port, and the benign traffic comes from one single subnet [5], so a model could score well only by finding back the
+rule or the subnet.
+
+We test three hypotheses. (H1) The destination port alone reproduces most of the published scores. (H2) Without the
+ports, duration, flags, sizes and timing may still reveal the dataset. (H3) Such a detector would not generalise to
+mining ports never seen in training.
+
+\section{Problem formalisation and methods}
+Each row is one bidirectional TCP flow, and the task is a binary classification: Miner (1) or Other (0). We need a
+score as output, because a SOC chooses its alert threshold from the number of false alerts it can handle. So the main
+metric is the PR-AUC (average precision of the Miner class). We also report the recall at 0.1\% false positives, that
+is to say about 23 false alerts a day for the 22,500 benign flows of the subnet, and the F1 to compare with the
+published works.
+
+Two references frame every result: the class prior, and a port lookup (the Miner share of each destination port,
+learned on the training part). All the other models see no port at all.
+
+The baseline is an L2-regularised logistic
+regression. The AutoML pipeline (version 0.1) is a scikit-learn Pipeline whose steps are searched: the feature set,
+the imputation and the scaling, an automatic selection (SelectKBest) and the model family (logistic regression,
+decision tree, random forest and gradient boosting). Version 0.2 adds the ensembles of Lab 6 on top of the tuned
+models: a bagging of the tuned tree and a soft voting of the logistic regression, the forest and the boosting. As a
+model outside the course, we use a one-dimensional convolutional network (1D CNN) on the first 30 packets, like Wang et
+al.~[7].
+
+The setting has some limits. The data has no IP address, so we cannot group the flows by host like Enhanced DeCrypto
+does, and in consequence our numbers are not directly comparable with the published ones. The Miner share (34\%) is far
+above real traffic, so the precision is overestimated. And the labels mark mining, not a proven unauthorised mining.
+
+\section{Methodology}
+\subsection{Data description and exploration}
+We use the two files of CESNET-MINER22: the design file (2,024,903 flows, from 14 December 2021 to 10 February 2022)
+for training and validation, and the evaluation file (1,075,576 flows, March 2022) as test set. Each flow has the byte
+and packet counters in both directions, the start and end time, the ports, the TCP flags, and the sizes, directions,
+flags and times of its first 30 packets.
+
+Miner is 34.3\% of the design flows (between 32.6\% and 37.4\% per month). Always answering Other already gives 65.7\%
+accuracy, so the accuracy is not used. This imbalance is moderate, so we keep all the flows and we only test the class
+weighting as a hyperparameter.
+
+The scalar columns have no missing value. But the packet arrays are shorter than 30 for
+60.5\% of the flows, simply because these flows have fewer packets: this missingness is structural, so the trees keep
+NaN and the linear models get 0 plus a missing indicator. For the outliers, the counters cover 6 orders of magnitude, so
+we take log(1 + x) instead of removing the extreme flows, because a very long or heavy flow is real traffic and not an
+error.
+
+Three facts shape every choice. Firstly, 41.3\% of the rows repeat an earlier flow once the timestamps and the source
+port are ignored. A twin in training turns the validation into a memory test, so we keep the earliest copy, before any
+split.
+
+Secondly, the exporter cuts a long TCP connection into flows of 300 s, and 49\% of the Miner flows belong to
+sessions longer than 24 h. So we group the flows of the same port pair separated by less than one hour of silence, and
+a session is never on both sides of a split.
+
+Thirdly, on December--January, 15 destination ports carry 98.0\% of the
+Miner flows and less than 0.005\% of the Other flows. Moreover, source ports below 1024 appear in 27.9\% of the Other
+flows and never in Miner flows, which is a trace of the single benign subnet. In consequence, both ports are excluded
+from every model except the references.
+
+The behaviour view has 31 summary features (counters, ratios, duration, flag
+bits, statistics of the first 30 packets) and, optionally, the 89 raw packet values. The absolute timestamps are
+replaced by the duration.
+
+\subsection{Data splitting for train and test}
+\begin{table}[!htb]
+\centering\small
+\caption{Data blocks, in time order (counts after deduplication, tuning and validation come from the 200,000-flow
+time-ordered sample used for the searches, March is complete).}
+\label{tab:blocks}
+\begin{tabularx}{\linewidth}{|l|l|L|r|}
+\hline
+\textbf{Block} & \textbf{Period} & \textbf{Use} & \textbf{Flows} \\ \hline
+Tuning & 14 Dec 2021 -- 30 Jan 2022 & every choice, 5-fold forward-chaining CV, 24 h gap, purged sessions & 163,223 \\ \hline
+Validation & 1 -- 10 Feb 2022 & confirms the choices, sessions already seen in tuning removed & 32,825 \\ \hline
+Test & March 2022 & final evaluation, read once at the end & 658,644 \\ \hline
+\end{tabularx}
+\end{table}
+
+Each CV fold trains on the past and validates on the next block, after dropping the 24 hours before the block and the
+validation flows whose session appears in training. February is never used to choose anything, and the leakage is
+checked by tests in \texttt{tests/test\_protocol.py}. The 95\% intervals resample whole sessions (500 resamples),
+because the flows of one session are not independent. During week 1, an exploration script read the March labels
+(AI\_AUDIT, flaw 1), so March is also reported on its flows without a twin in the design file.
+
+\subsection{Algorithm implementation and hyperparameters}
+For the baseline, a grid search on C (0.001 to 100) and on the class weighting shows a plateau from C = 0.1, so we keep
+the most regularised setting within one standard error of the best: C = 0.01 with balanced weights. The AutoML v0.1 is
+a RandomizedSearchCV (40 configurations, 5 time folds, PR-AUC). The best configurations are a random forest (100 trees,
+depth 16, 30\% of the features per split, summary features) and a gradient boosting (learning rate 0.28, 31 leaves, 300
+iterations, all features), and the selection never helped.
+
+For the bagging, a grid search on the number of trees and
+the bootstrap size keeps 50 trees on full samples, and the soft voting averages the probabilities of the logistic
+regression, the forest and the boosting. A stacking was also tried, then removed: its inner KFold cut long sessions in
+two (AI\_AUDIT, flaw 11), and it brought no gain.
+
+The 1D CNN reads, for each of the first 30 packets, its size (log), its direction ($\pm1$) and the gap since the
+previous packet (log). It has two blocks of convolution and max pooling (32 then 64 filters of size 3), a dense layer of
+64 units and a sigmoid output (31,233 weights), and it is trained with Adam (batch 256) and early stopping (patience 3)
+on the last 20\% of the tuning set. Finally, for the March test, the threshold that flags 0.1\% of the benign flows is
+frozen on the last tuning fold, before March is read.
+
+\section{Results}
+\subsection{Validation (February): references, baseline and AutoML}
+\begin{table}[!htb]
+\centering\small
+\caption{February validation. No port in any model below the references.}
+\label{tab:feb}
+\begin{tabularx}{\linewidth}{|L|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{CV PR-AUC} & \textbf{Feb PR-AUC [95\% CI]} & \textbf{Feb recall at 0.1\% FPR} & \textbf{Feb F1} \\ \hline
+Class prior & 0.398 $\pm$ 0.058 & 0.430 [0.401, 0.461] & 0 & 0 \\ \hline
+Port lookup (destination port only) & 0.986 $\pm$ 0.010 & 0.995 [0.988, 0.999] & 0.990 & 0.995 \\ \hline
+Baseline: logistic regression & 0.991 $\pm$ 0.005 & 0.997 [0.995, 0.998] & 0.732 & 0.976 \\ \hline
+AutoML: logistic regression & 0.995 $\pm$ 0.004 & 0.998 [0.997, 0.999] & 0.781 & 0.983 \\ \hline
+AutoML: decision tree & 0.995 $\pm$ 0.005 & 0.999 [0.998, 0.999] & 0.978 & 0.987 \\ \hline
+AutoML: random forest & 0.9997 $\pm$ 0.0005 & 1.0000 [1.0000, 1.0000] & 0.998 & 0.998 \\ \hline
+AutoML: gradient boosting (chosen by CV) & 0.9998 $\pm$ 0.0003 & 0.980 [0.974, 0.985] & 0 & 0.988 \\ \hline
+Bagging of the tuned tree (50 trees) & 0.996 $\pm$ 0.005 & 0.9994 [0.9992, 0.9996] & 0.981 & 0.991 \\ \hline
+Soft voting (logistic, forest, boosting) & 0.9995 $\pm$ 0.0007 & 0.9999 [0.9998, 0.9999] & 0.998 & 0.998 \\ \hline
+1D CNN (80\% of the tuning set) & -- & 0.9993 [0.9987, 0.9998] & 0.987 & -- \\ \hline
+\end{tabularx}
+\end{table}
+
+The destination port alone reaches a PR-AUC of 0.995 on February, which is already in the range of the published
+F1-scores, so H1 is confirmed. Without any port, every model is far above the class prior, so nothing underfits. But
+the CV cannot separate the forest from the boosting, while February does: the boosting gives a probability of exactly
+1.0 to 220 of the 18,711 benign February flows, so at 0.1\% false positives it catches nothing. These false alarms are
+long sessions with little traffic, mostly on ports 443 and 8883 (MQTT over TLS), that is to say periodic keep-alive
+traffic that looks like a pool connection.
+
+When we average the boosting with the two other families in the soft voting,
+this overconfidence disappears (recall from 0 to 0.998). Compared to the baseline, all the tree models and the CNN are
+clearly better at a low alert rate (0.98 to 0.998 against 0.732). On the PR-AUC, the best models differ by less than
+0.0002, which is less than what February can resolve.
+
+\subsection{Which behaviour features carry the signal without ports? (H2)}
+To test H2, we train the random forest again on December--January with one feature group removed, then with one group
+only, and we score it on February. The five groups cover the 31 summary features: duration (1 feature), flags (9),
+directions of the packets (3), sizes (14: bytes, packets and packet lengths) and timing (4: gaps between packets).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Port-free random forest with one group removed or one group only (February, 95\% CI on the PR-AUC).}
+\label{tab:ablations}
+\begin{tabularx}{\linewidth}{|L|c|c|c|}
+\hline
+\textbf{Features} & \textbf{Number} & \textbf{Feb PR-AUC [95\% CI]} & \textbf{Feb recall at 0.1\% FPR} \\ \hline
+All 31 features & 31 & 1.0000 [1.0000, 1.0000] & 0.998 \\ \hline
+Without duration & 30 & 1.0000 [0.9999, 1.0000] & 0.998 \\ \hline
+Without flags & 22 & 1.0000 [0.9999, 1.0000] & 0.998 \\ \hline
+Without directions & 28 & 1.0000 [1.0000, 1.0000] & 0.998 \\ \hline
+Without sizes & 17 & 0.9995 [0.9992, 0.9997] & 0.968 \\ \hline
+Without timing & 27 & 1.0000 [1.0000, 1.0000] & 0.998 \\ \hline
+Duration only & 1 & 0.8504 [0.8231, 0.8738] & 0.026 \\ \hline
+Flags only & 9 & 0.8789 [0.8534, 0.8998] & 0.032 \\ \hline
+Directions only & 3 & 0.9565 [0.9414, 0.9678] & 0.019 \\ \hline
+Sizes only & 14 & 1.0000 [0.9999, 1.0000] & 0.997 \\ \hline
+Timing only & 4 & 0.9912 [0.9890, 0.9932] & 0.794 \\ \hline
+\end{tabularx}
+\end{table}
+
+The sizes alone are enough to find the known miners (recall 0.997), and removing them is the only change that really
+lowers the recall (from 0.998 to 0.968). On the contrary, the duration, that we suspected since step 2 because 84\% of
+the Miner flows last 295 to 330 s, is not enough alone (recall 0.026), and removing it changes nothing. The other groups
+are redundant with the sizes, so removing one of them does not change the score.
+
+We can conclude that H2 holds, mostly
+through the sizes: even without the ports, the byte and packet counts and the packet lengths are enough to separate
+the miners of the dataset, and the held-out ports below show that what they describe is the known pools. This is coherent with the baseline, whose largest coefficients are client packet
+sizes.
+
+\subsection{Generalisation to a mining port never seen in training (H3)}
+\begin{table}[!htb]
+\centering\small
+\caption{Port-free random forest, recall at 0.1\% false positives on the February miners of the port [95\% CI].}
+\label{tab:ports}
+\begin{tabularx}{\linewidth}{|l|L|c|c|}
+\hline
+\textbf{Port} & \textbf{February miner flows (sessions)} & \textbf{Standard training} & \textbf{Port held out} \\ \hline
+4444 & 9,393 (785) & 0.999 [0.999, 1.000] & 0.943 [0.891, 0.988] \\ \hline
+5555 & 2,316 (517) & 0.995 [0.991, 0.998] & 0.870 [0.783, 0.908] \\ \hline
+14444 & 1,243 (588) & 1.000 [0.998, 1.000] & 0.998 [0.995, 1.000] \\ \hline
+3333 & 256 (65) & 0.984 [0.963, 1.000] & 0.031 [0.007, 0.067] \\ \hline
+443 & 132 (19) & 1.000 [1.000, 1.000] & 1.000 [1.000, 1.000] \\ \hline
+\end{tabularx}
+\end{table}
+
+For each of the 5 main mining ports, we remove the Miner flows of that port from the tuning set, then we score the
+forest on the February miners of that port. On four ports it still catches most of them, even if it loses 6 and 13
+points on 4444 and 5555. But on 3333 it collapses, from 0.984 to 0.031. Indeed, the 3333 miners send about 17 packets
+per flow, against about 200 for the other miners and 24 for the benign flows, and only their duration (300 s, the
+exporter timeout) looks like the other miners. The 1D CNN fails in the same way (0.027 [0.004, 0.075]).
+
+So two very
+different models fail together, which means that the limit is in the data and not in one model: the detectors learned
+what the known pools look like, not mining in general. The result on 443 rests on 19 sessions only, so it is too
+optimistic to conclude.
+
+\subsection{Final test on March 2022}
+The references, the baseline and the models of version 0.2 are trained on December--January exactly like for
+February, then scored once on March: 1,075,576 raw
+flows, 658,644 after deduplication (38.6\% Miner). Only 1.1\% of them have a twin in the design file, and the scores
+without these flows differ by 0.0004 at most, so Table~\ref{tab:march} gives all the March flows. The frozen threshold
+was set on the last tuning fold, before March was read.
+
+\begin{table}[!htb]
+\centering\small
+\caption{March 2022, single test. Recall and false positive rate (FPR) with the frozen threshold are what an operator
+would really get (target FPR: 0.1\%).}
+\label{tab:march}
+\begin{tabularx}{\linewidth}{|L|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{PR-AUC [95\% CI]} & \textbf{Recall at 0.1\% FPR} & \textbf{Recall, frozen} & \textbf{FPR, frozen} \\ \hline
+Port lookup (reference) & 0.9853 [0.9815, 0.9885] & 0.975 & 0.976 & 24.3\% \\ \hline
+Baseline: logistic regression & 0.9914 [0.9875, 0.9936] & 0.678 & 0.132 & 0.007\% \\ \hline
+Gradient boosting & 0.9991 [0.9974, 0.9999] & 0.991 & 0.992 & 0.119\% \\ \hline
+Random forest & 0.9988 [0.9979, 0.9994] & 0.981 & 0.978 & 0.078\% \\ \hline
+Soft voting & 0.9985 [0.9970, 0.9994] & 0.987 & 0.988 & 0.103\% \\ \hline
+\end{tabularx}
+\end{table}
+
+Without any port, the tree models stay far above the baseline, and the PR-AUC of the forest and of the soft voting only
+drops from about 0.9999 to 0.999.
+
+To check that this gap is real, we used a paired session bootstrap (the same resampled sessions for
+both models) between the soft voting, our chosen model, and the baseline: the soft voting is better by 0.0072 in PR-AUC
+[0.0056, 0.0096], and none of the 500 resamples gives the advantage to the baseline (p < 0.002).
+
+With the frozen threshold, the forest and the soft voting keep their false
+positive rate close to the target of 0.1\% (0.078\% and 0.103\%) and catch about 98\% of the miners, so the operating
+point chosen in advance works on March. But the threshold of the baseline does not: on March it flags only 0.007\% of
+the benign flows and catches 13\% of the miners, so its scores moved between the last tuning fold and March.
+
+The port
+lookup gives the clearest failure: a port never seen in training gets the prior score, which is above its frozen
+threshold, so 24\% of the benign March flows raise an alert. The boosting, which was overconfident on February, behaves
+well on March, and this instability is one more reason to keep the soft voting rather than a single boosting.
+
+We also measured the shift between the tuning set and March on each feature, without the March labels,
+with the effect size of Cohen (the difference of the means divided by the pooled standard deviation). Only 6 of the 31
+features move by more than 0.2, which is usually read as a small effect, and the largest shift is 0.41 for the
+direction changes, followed by the share of client packets and the gaps between packets. So March stays close to the
+training data, which is coherent with the frozen threshold of the trees still working.
+
+However, these March flows still come from the same pools and the same subnet, so this test confirms the February
+results but not a generalisation to new pools (H3).
+
+\section{Discussion and conclusion}
+So, is cryptomining detection solved on CESNET-MINER22? Not in the sense a SOC needs. The destination port alone
+already reaches a PR-AUC of 0.995 (H1). Without any port, our models still score 0.99 and more, but mostly thanks to the
+sizes of the flows, which are enough alone to separate the miners (H2). And the held-out ports show that the
+models learned these pools: a quieter kind of miner on a new port is missed by both the forest and the CNN (H3).
+
+On the
+single March test, the port-free soft voting keeps a PR-AUC of 0.9985 and, with a threshold frozen in advance, catches
+98.8\% of the miners at 0.10\% false positives. It's a usable operating point, but only for the pools already in the
+data. In other words, for a SOC these scores hold for known pools only, and a new pool needs new training data.
+
+The main failure modes are the following. Firstly, periodic benign connections (MQTT, TLS keep-alives) are the main
+false alarms, and an overconfident model like the boosting cannot rank them below real miners. Secondly, miners that
+send few packets (port 3333) look closer to benign traffic than to the miners seen in training, and neither the forest
+nor the CNN catches them once their port is held out. Finally, without IP addresses one host can appear in several
+sessions, so even the session bootstrap is optimistic, and the high Miner share overestimates the precision.
+
+Our work also has limits. The feature groups were tested with the random forest, our best port-free model, on
+February. Moreover, a real deployment would need data from another network, with its own benign
+traffic, because one single subnet cannot show how the detector behaves elsewhere.
+
+Generative AI tools were used during this project. Their use is documented in the \texttt{ai\_governance/} folder
+(\texttt{PROMPT\_LOG.md} and \texttt{AI\_AUDIT.md}, 12 flaws caught and fixed).
+
+\section*{References}
+{\small
+[1] Plný R., Hynek K., Čejka T. (2022). DeCrypto: Finding Cryptocurrency Miners on ISP Networks. NordSec 2022, LNCS,
+Springer, pp. 139--158. doi:10.1007/978-3-031-22295-5\_8
+
+[2] Plný R. et al. (2022). CESNET-MINER22: Datasets of Cryptomining Communication. Zenodo. doi:10.5281/zenodo.7189293
+
+[3] Koumar J., Plný R., Čejka T. (2023). Enhancing DeCrypto: Finding Cryptocurrency Miners Based on Periodic Behavior.
+CNSM 2023. doi:10.23919/CNSM59352.2023.10327904
+
+[4] Koumar J., Hynek K., Pešek J., Čejka T. (2024). NetTiSA: Extended IP flow with time-series features for universal
+bandwidth-constrained high-speed network traffic classification. Computer Networks, 240, 110147.
+doi:10.1016/j.comnet.2023.110147
+
+[5] Plný R. (2022). Crypto-currency miner detection from extended IP flow data. Bachelor's thesis, Czech Technical
+University in Prague. \url{https://netmon.fit.cvut.cz/theses/2022-plny.pdf}
+
+[6] Spahn N., Hanke N., Holz T., Kruegel C., Vigna G. (2023). Container Orchestration Honeypot: Observing Attacks in
+the Wild. RAID 2023, ACM. doi:10.1145/3607199.3607205
+
+[7] Wang W., Zhu M., Wang J., Zeng X., Yang Z. (2017). End-to-end encrypted traffic classification with
+one-dimensional convolution neural networks. IEEE ISI 2017, pp. 43--48. doi:10.1109/ISI.2017.8004872
+}
+
+\end{document}

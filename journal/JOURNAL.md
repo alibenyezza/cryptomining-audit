@@ -4,8 +4,8 @@
 
 - **Project / dataset:** CESNET-MINER22, binary classification of TCP flows (Miner = 1 / Other = 0), shortcut audit
 - **Goal:** a port-free detector whose score on held-out ports and on March is explained by mining behaviour, with the share due to dataset artefacts measured
-- **Last experiment:** 04_ensembles_v02 - done (2026-12-04)
-- **Last result:** port-free tree ensembles reach PR-AUC ≈ 0.9997 on the purged CV and ≈ 0.9999 on February; what they rely on is not yet tested (B1, B2)
+- **Last experiment:** 08_ablations - done (2026-12-12)
+- **Last result:** March (read once): soft voting PR-AUC 0.9985, 98.8% of miners at 0.10% FPR with a threshold frozen in advance, but on the known pools; without ports the signal comes mostly from the sizes (H2)
 
 - **Workspace decisions** (immutable unless the team pivots):
   - tabular library: pandas - recorded: 2026-12-03
@@ -42,14 +42,16 @@
 | `04_ensembles_v02` | bagging and soft voting of the tuned models (Lab 6, version 0.2; stacking removed in step 3, AI_AUDIT flaw 11) | done | soft voting 0.9995 (CV), 0.9999 Feb, recall@0.1%FPR Feb 0.998 | [design note](04_ensembles_v02.md) |
 | `05_heldout_ports` | port-free forest trained without the miners of one port, recall on that port (H3) | done | recall 0.94-1.00 on 4444, 14444, 443, 0.87 on 5555, collapses to 0.03 on 3333 | [design note](05_heldout_ports.md) |
 | `06_cnn1d` | 1D CNN on the first 30 packets (outside the course, Wang et al. 2017) | done | PR-AUC 0.9993 Feb (forest 1.0000, baseline 0.9965); collapses on held-out 3333 like the forest (0.027) | [design note](06_cnn1d.md) |
+| `07_march_test` | single test on March: frozen threshold, train/March shift, paired bootstrap vs baseline | done | soft voting PR-AUC 0.9985, recall 0.988 at 0.103% FPR (frozen); shift small (max \|d\| 0.41); +0.0072 vs baseline, p < 0.002 | [design note](07_march_test.md) |
+| `08_ablations` | port-free forest with one feature group removed / one group only (H2) | done | sizes alone: recall 0.997; duration alone: 0.026; without sizes: 0.968 | [design note](08_ablations.md) |
 
 ## Backlog
 
 | # | Item | Source |
 |---|---|---|
 | B2 | Held-out mining ports: train without some port groups, measure recall on them (H3) - done in 05 | spec O3 |
-| B3 | Alert threshold for 0.1% FPR set on the last tuning fold, then frozen | spec O4 |
-| B4 | Train/March covariate shift (effect sizes per feature), without reading March labels | spec Section 7 |
-| B5 | Paired bootstrap test best port-free model vs baseline | spec O5 |
+| B3 | Alert threshold for 0.1% FPR set on the last tuning fold, then frozen - done in 07 | spec O4 |
+| B4 | Train/March covariate shift (effect sizes per feature), without reading March labels - done in 07 | spec Section 7 |
+| B5 | Paired bootstrap test best port-free model vs baseline - done in 07 (soft voting) | spec O5 |
 | B6 | 1D CNN on the 30-packet sequences (Wang et al. 2017) - done in 06, on the full tuning set (no sample needed) | spec Section 6 |
 | B7 | LightGBM on both views | spec Section 6 |

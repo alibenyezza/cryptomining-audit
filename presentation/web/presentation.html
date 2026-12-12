@@ -95,12 +95,13 @@ canvas.ascii { position: absolute; display: block; }
 
 /* --- 8 conclusion --- */
 #s8 h2 { max-width: 1050px; }
-#s8 ul { position: absolute; left: 120px; top: 380px; width: 1000px; list-style: none; }
+#s8 ul { position: absolute; left: 120px; top: 300px; width: 1000px; list-style: none; }
 #s8 li { font-size: 30px; line-height: 1.3; margin-bottom: 30px; padding-left: 34px; position: relative; color: var(--ink); }
 #s8 li::before { content: "›"; position: absolute; left: 0; color: var(--amber); font-family: "JB"; }
 #s8 li span { color: var(--dim); display: block; font-size: 24px; margin-top: 4px; }
-#s8 .next { position: absolute; left: 120px; top: 860px; font-family: "JB"; font-size: 21px; color: var(--dim); line-height: 1.6; }
-#s8 .next b { color: var(--amber); }
+#s8 .decision { position: absolute; left: 120px; top: 760px; width: 960px; border: 1.5px solid var(--amber); padding: 24px 30px; background: #0d0a06d9; }
+#s8 .decision b { font-size: 32px; display: block; margin-bottom: 8px; color: var(--amber); }
+#s8 .decision p { font-size: 24px; color: var(--ink); line-height: 1.35; }
 #s8 .thanks { position: absolute; right: 150px; bottom: 120px; font-size: 64px; font-weight: 800; letter-spacing: -.03em; text-align: right; }
 #s8 .thanks small { display: block; font-size: 28px; color: var(--dim); font-weight: 400; letter-spacing: 0; margin-top: 8px; }
 
@@ -167,7 +168,7 @@ body.print .slide { background-size: 1920px 1080px; }
 </section>
 
 <!-- 4 -------------------------------------------------------------- -->
-<section class="slide" id="s4" data-notes="Youssef: And here is the proof of the shortcut. [point at the bars] 98% of the miner flows go through only 15 ports, that normal traffic almost never uses. A simple table, 'is this port a mining port?', with no intelligence at all, gets a PR-AUC of 0.995 on February: better than the published models. So H1 is confirmed. [right] We also found that 27.9% of normal flows use a source port below 1024, and miners never do: that is a trace of the single network the normal traffic comes from, not of mining. So the group decided: no model below is allowed to see any port. They only see the behaviour of the flow. Ali will now present the models.">
+<section class="slide" id="s4" data-notes="Youssef: And here is the proof of the shortcut. [point at the bars] 98% of the miner flows go through only 15 ports, that normal traffic almost never uses. A simple table, 'is this port a mining port?', with no intelligence at all, gets a PR-AUC of 0.995 on February: already in the range of the published scores. So H1 is confirmed. [right] We also found that 27.9% of normal flows use a source port below 1024, and miners never do: that is a trace of the single network the normal traffic comes from, not of mining. So the group decided: no model below is allowed to see any port. They only see the behaviour of the flow. Ali will now present the models.">
   <h2>The dataset contains shortcuts</h2>
   <div class="bars pre" id="bars4"></div>
   <div class="side">
@@ -220,15 +221,16 @@ body.print .slide { background-size: 1920px 1080px; }
 </section>
 
 <!-- 8 -------------------------------------------------------------- -->
-<section class="slide" id="s8" data-notes="Théotime: To conclude: no, cryptomining detection is not solved on this benchmark. The port alone already reaches 0.995. Without ports, our models still score above 0.99, but only on the pools they already know. And a quieter miner on a new port is missed by both the forest and the CNN. So the published scores describe the known pools of the dataset more than mining in general. In week 4, we will freeze the alert threshold before looking at March, and run the single test on March. Thank you for your attention, we are happy to answer your questions.">
+<section class="slide" id="s8" data-notes="Théotime: To conclude: no, cryptomining detection is not solved on this benchmark. The port alone already reaches 0.995. Without ports, our models still score above 0.99, but only on the pools they already know. And a quieter miner on a new port is missed by both the forest and the CNN. So the published scores describe the known pools of the dataset more than mining in general. As for H2, we removed each group of features in turn: the packet sizes alone are enough to find the known miners, while the duration alone is not. Finally, the single test on March confirms these results: with an alert threshold frozen before looking at March, the soft voting catches 98.8 percent of the miners at 0.1 percent false positives, but on the same known pools. So for a SOC, these scores hold for known pools only: a new pool needs new training data. Thank you for your attention, we are happy to answer your questions.">
   <canvas class="ascii" id="cv-lock" style="left:1190px; top:150px; width:600px; height:600px"></canvas>
-  <h2>Not solved: the scores describe the known pools</h2>
+  <h2>Conclusion</h2>
   <ul>
     <li>Ports alone already reach a PR-AUC of 0.995 <span>H1 confirmed: the labels were built partly from pool ports</span></li>
-    <li>Without ports, models still score 0.99+ <span>but on the pools they already know</span></li>
+    <li>Without ports, models still score 0.99+ <span>but on the pools they already know (H2: mostly the packet sizes)</span></li>
     <li>A quieter miner on a new port is missed <span>by both the forest and the CNN (H3, port 3333)</span></li>
+    <li>March confirms it, with a threshold frozen in advance <span>98.8% of miners at 0.1% false positives, but on the same known pools</span></li>
   </ul>
-  <div class="next"><b>week 4</b>  frozen alert threshold · single test on March</div>
+  <div class="decision"><b>Not solved: the scores describe the known pools</b><p>For a SOC, these scores hold for known pools only: a new pool needs new training data.</p></div>
   <div class="thanks">Thank you<small>Questions?</small></div>
 </section>
 </div>
