@@ -50,8 +50,11 @@ def test_recall_at_fpr_on_a_toy_example():
     assert recall_at_fpr(y, score) == 0.1
 
 
-def test_march_file_is_not_read_in_step_2():
+def test_march_file_is_only_read_by_the_march_test():
     files = list((PROJECT_ROOT / "experiments").glob("*.py")) + [PROJECT_ROOT / "data" / "eda.py"]
     for f in files:
+        if f.name == "07_march_test.py":
+            continue
         text = Path(f).read_text(encoding="utf-8")
-        assert "evaluation.parquet" not in text and "dataset_evaluation" not in text, f"{f.name} reads March"
+        assert "evaluation.parquet" not in text and "test.parquet" not in text \
+            and "dataset_evaluation" not in text, f"{f.name} reads March"
