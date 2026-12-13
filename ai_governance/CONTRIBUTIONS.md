@@ -24,6 +24,15 @@ The report and the governance files are written together. Each member writes at 
 | Testing the models and AutoML v0.1 search space | Ali, Théotime | Youssef |
 | Leakage checks (tests, AI_AUDIT) | all three | all three |
 
-## Workload
+## Who did what, step by step
 
-We worked about the same amount each week, around one third each.
+The important choices of each step were discussed by the three of us.
+
+| Step | Work | Done by | Pushed by |
+|---|---|---|---|
+| 2 | data preparation, baseline, AutoML v0.1, ensembles v0.2 | all three, see the ownership matrix | A. Ben Yezza, in one commit for the whole group |
+| 3 | held-out ports (`05`), 1D CNN (`06`), step 3 report | T. Archas, reviewed by A. Ben Yezza and Y. Kharroubi | T. Archas |
+| 3 | HTML presentation | A. Ben Yezza | A. Ben Yezza |
+| 4 | March test (`07`), ablations (`08`), final report, last slide | T. Archas, reviewed by A. Ben Yezza and Y. Kharroubi | T. Archas |
+
+LightGBM was planned but not done.

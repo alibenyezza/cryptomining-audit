@@ -83,4 +83,8 @@ Tools used: Claude (Anthropic) through Claude Code and claude.ai; IBM Bob was us
 - Dataset search and comparison of candidate datasets (week 1): drafted with Claude, choices made by the team.
 - LaTeX layout of the specification and of the step 2 report: drafted with Claude, content written and checked by the team.
 - `src/cryptoaudit/*.py`, `experiments/01–04`, `tests/`, `audit/`: first versions drafted with Claude, then reviewed, run and corrected by the module owner.
+- `experiments/05–08` and their journal notes (weeks 3 and 4): first versions drafted with Claude.
+- Step 3 report and final report: largely drafted with Claude, from the results of our notebooks.
+- Presentation: HTML deck made by A. Ben Yezza with the help of AI; slide 8 and part of the speaker notes updated with Claude in week 4.
+- README: updated with Claude at the end of the project.
 - Translation and proofreading of English text.
