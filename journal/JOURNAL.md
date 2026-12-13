@@ -54,4 +54,4 @@
 | B4 | Train/March covariate shift (effect sizes per feature), without reading March labels - done in 07 | spec Section 7 |
 | B5 | Paired bootstrap test best port-free model vs baseline - done in 07 (soft voting) | spec O5 |
 | B6 | 1D CNN on the 30-packet sequences (Wang et al. 2017) - done in 06, on the full tuning set (no sample needed) | spec Section 6 |
-| B7 | LightGBM on both views | spec Section 6 |
+| B7 | LightGBM on both views - not done: same family as the gradient boosting of 03, we tried a 1D CNN instead (06) | spec Section 6 |

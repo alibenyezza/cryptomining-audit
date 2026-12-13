@@ -35,4 +35,4 @@ The important choices of each step were discussed by the three of us.
 | 3 | HTML presentation | A. Ben Yezza | A. Ben Yezza |
 | 4 | March test (`07`), ablations (`08`), final report, last slide | T. Archas, reviewed by A. Ben Yezza and Y. Kharroubi | T. Archas |
 
-LightGBM was planned but not done.
+LightGBM was in the first plan, but we already had a gradient boosting of the same family (scikit-learn's `HistGradientBoostingClassifier`). We preferred to spend the time on a really different model that could bring something new, the 1D CNN (`06`).
